@@ -1,0 +1,552 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Banking and Finance Management System - Final Project Documentation</title>
+<style>
+@page{size:A4;margin:18mm 16mm}body{font-family:Arial,Helvetica,sans-serif;color:#17202a;line-height:1.42;font-size:10.5pt}h1{font-size:22pt;color:#123c69;border-bottom:2px solid #2d78b8;padding-bottom:5px;margin:0 0 16px}h2{font-size:16pt;color:#185a86;border-bottom:1px solid #a9c7dd;padding-bottom:3px;margin-top:22px}h3{font-size:12pt;color:#1e6b9b;margin-top:17px}p{margin:7px 0}ul,ol{margin-top:4px}li{margin:2px 0}table{border-collapse:collapse;width:100%;margin:9px 0 14px;page-break-inside:auto}thead{display:table-header-group}tr{page-break-inside:avoid}th,td{border:1px solid #9fb6c8;padding:5px 6px;vertical-align:top}th{background:#dcecf7;color:#123c69}code{font-family:Consolas,monospace;background:#eef3f6;padding:1px 3px;border-radius:2px;font-size:9pt}pre{font-family:Consolas,monospace;background:#f4f6f7;border:1px solid #cbd5db;padding:9px;white-space:pre-wrap;page-break-inside:avoid;font-size:8.5pt}.note{background:#fff7df;border-left:4px solid #e0a500;padding:7px 10px}</style></head><body>
+<h1>Banking and Finance Management System</h1>
+<h2>Final Project Documentation</h2>
+<p><strong>Course:</strong> ITEC 116 — IT Elective 4 (Systems Integration and Architecture 2) <strong>Project type:</strong> Individual backend prototype <strong>Student:</strong> Razel M. Penasbo <strong>Backend:</strong> Finance / Banking and Finance Management System <strong>Date:</strong> November 26, 2026</p>
+<h3>Required submission links</h3>
+<table><thead><tr>
+<th>Link</th>
+<th>Value</th>
+</tr></thead><tbody>
+<tr>
+<td>GitHub repository</td>
+<td><strong>To be replaced with the student’s own GitHub URL</strong></td>
+</tr>
+<tr>
+<td>Video walkthrough</td>
+<td><strong>To be replaced with the student’s own shareable video URL</strong></td>
+</tr>
+</tbody></table>
+<p>This documentation describes the actual implementation in the <code>finance-backend</code> folder. The GitHub and video values are intentionally placeholders because those accounts and links must belong to the student.</p>
+<h2>Table of Contents</h2>
+<ol><li>[Project Overview](#1-project-overview)</li>
+<li>[System Analysis](#2-system-analysis)</li>
+<li>[System Architecture](#3-system-architecture)</li>
+<li>[Database Design](#4-database-design)</li>
+<li>[REST API Design](#5-rest-api-design)</li>
+<li>[Authentication and Security](#6-authentication-and-security)</li>
+<li>[Backend Implementation](#7-backend-implementation)</li>
+<li>[API Testing and Validation](#8-api-testing-and-validation)</li>
+<li>[Conclusion](#9-conclusion)</li>
+<li>[References](#10-references)</li>
+<li>[Appendix](#11-appendix)</li>
+</ol>
+<h2>1. Project Overview</h2>
+<p>The Banking and Finance Management System is a web/mobile-ready backend that lets customers and bank personnel manage customer profiles, bank accounts, financial transactions, and notifications. The system carries forward the Finance system selected in Laboratory Activity 03 and the relational design from Laboratory Activity 04. The REST API and security choices follow Laboratories 05 and 06.</p>
+<h3>Objectives</h3>
+<ul>
+<li>Provide a working RESTful backend for the Finance information system.</li>
+<li>Persist normalized banking data in MySQL through TypeORM entities.</li>
+<li>Secure login and protected routes using JWT and password hashing.</li>
+<li>Enforce role-based access control and customer ownership checks.</li>
+<li>Support at least two CRUD-style functional modules; this implementation provides Customers, Bank Accounts, and Staff administration, plus Transactions and Notifications.</li>
+<li>Provide a Postman collection, SQL schema, Swagger documentation, and a technical project record.</li>
+</ul>
+<h3>Intended users</h3>
+<table><thead><tr>
+<th>User</th>
+<th>Main responsibilities</th>
+</tr></thead><tbody>
+<tr>
+<td>Customer</td>
+<td>View own profile, accounts, balances, transactions, and notifications; create transactions on owned active accounts.</td>
+</tr>
+<tr>
+<td>Staff</td>
+<td>Support customers, create/update bank accounts, inspect authorized transactions, and maintain bank operations.</td>
+</tr>
+<tr>
+<td>Admin</td>
+<td>Manage staff, customer/account administration, user access, and privileged operational actions.</td>
+</tr>
+</tbody></table>
+<h3>Major features</h3>
+<ul>
+<li>JWT login, refresh, logout, and current-user endpoints.</li>
+<li>Customer registration and protected customer CRUD.</li>
+<li>Bank account creation, balance viewing, status changes, and closure checks.</li>
+<li>Deposit, withdrawal, and transfer transaction processing in a database transaction.</li>
+<li>Customer notification listing and read/unread updates.</li>
+<li>Staff administration restricted to Admin users.</li>
+<li>Input validation, Swagger/OpenAPI, SQL schema export, and Postman collection.</li>
+</ul>
+<h2>2. System Analysis</h2>
+<h3>Existing problem</h3>
+<p>Manual or disconnected banking records make it difficult for customers to view updated balances and for bank staff to keep customer, account, and transaction information consistent. The system addresses this by placing related records in one normalized database and exposing predictable REST endpoints to web or mobile clients.</p>
+<h3>Functional requirements</h3>
+<ol><li>A user can log in with a username and password.</li>
+<li>The server returns a signed JWT only after password verification and active-account checks.</li>
+<li>Protected endpoints reject missing or invalid tokens.</li>
+<li>Customers can be created, retrieved, updated, and deactivated according to authorization rules.</li>
+<li>Staff can open and update accounts.</li>
+<li>Customers can create deposits, withdrawals, and transfers for owned active accounts.</li>
+<li>The transaction service updates account balances atomically.</li>
+<li>Admin users can manage staff records.</li>
+<li>The API validates data types, lengths, dates, enums, amounts, and required relationships.</li>
+<li>The API returns appropriate HTTP status codes and JSON error responses.</li>
+</ol>
+<h3>Non-functional requirements</h3>
+<ul>
+<li><strong>Security:</strong> bcryptjs/Argon2-compatible password hashing, JWT authentication, RBAC, ownership checks, and no password-hash responses.</li>
+<li><strong>Maintainability:</strong> NestJS modules separate controllers, services, DTOs, guards, and entities.</li>
+<li><strong>Integrity:</strong> MySQL primary keys, foreign keys, unique constraints, checks, and transaction processing.</li>
+<li><strong>Interoperability:</strong> Versioned JSON REST API, Swagger/OpenAPI, and Postman collection.</li>
+<li><strong>Usability:</strong> Consistent routes, validation messages, and documented local setup.</li>
+</ul>
+<h3>Scope and limitations</h3>
+<p>The prototype focuses on the backend and does not include a React frontend, real payment gateway, SMS provider, or production deployment. A real bank would add compliance controls, two-person approval for sensitive operations, external identity verification, reconciliation, fraud monitoring, and a formal migration pipeline.</p>
+<h2>3. System Architecture</h2>
+<h3>High-level architecture</h3>
+<pre><code>┌────────────────────┐
+│ Web / Mobile Client│
+└─────────┬──────────┘
+          │ HTTPS + JSON + Bearer JWT
+          ▼
+┌─────────────────────────────┐
+│ NestJS REST API              │
+│ Controller → Guard → Service│
+└─────────┬───────────────────┘
+          │ TypeORM repositories
+          ▼
+┌─────────────────────────────┐
+│ MySQL finance_db             │
+│ customers, accounts, staff, │
+│ users, transactions, notices│
+└─────────────────────────────┘
+
+External development tools: Swagger UI and Postman
+</code></pre>
+<h3>Request flow</h3>
+<ol><li>The client sends an HTTP request to <code>/api/v1</code>.</li>
+<li>NestJS routes the request to a controller.</li>
+<li>The global <code>ValidationPipe</code> validates and transforms the request DTO.</li>
+<li><code>JwtAuthGuard</code> verifies a bearer token for protected routes.</li>
+<li><code>RolesGuard</code> checks the endpoint role metadata.</li>
+<li>The service performs business rules such as customer ownership, active-account checks, and sufficient balance.</li>
+<li>TypeORM maps the operation to MySQL entities and repositories.</li>
+<li>The controller returns a JSON response and HTTP status code.</li>
+</ol>
+<h3>Layer walkthrough for a customer create request</h3>
+<p>For <code>POST /api/v1/customers</code>, Postman sends JSON to <code>CustomersController.create</code>. <code>CreateCustomerDto</code> rejects missing or malformed fields before business code runs. <code>CustomersService.create</code> checks whether the email already exists, assigns <code>dateRegistered</code>, and calls the TypeORM customer repository. TypeORM converts the entity into an <code>INSERT</code> statement for MySQL. The saved customer flows back through the service and controller as a <code>201 Created</code> response.</p>
+<h2>4. Database Design</h2>
+<h3>Entities and relationships</h3>
+<pre><code>Customer 1 ───────────&lt; BankAccount 1 ───────────&lt; Transaction
+   │                         │                         │
+   │                         └──── related account ───┘
+   │
+   ├──────────────&lt; Notification &gt;────────────── 0..1 Transaction
+   │
+   └────────────── 0..1 UserAccount
+
+BankStaff 1 ────────── 0..1 UserAccount
+</code></pre>
+<h3>Tables</h3>
+<table><thead><tr>
+<th>Table</th>
+<th>Primary key</th>
+<th>Important fields</th>
+<th>Relationships</th>
+</tr></thead><tbody>
+<tr>
+<td><code>customers</code></td>
+<td><code>customer_id</code></td>
+<td>name, email, phone, address, date registered</td>
+<td>One customer owns many bank accounts and notifications; optional login account.</td>
+</tr>
+<tr>
+<td><code>bank_accounts</code></td>
+<td><code>account_id</code></td>
+<td>customer, account number, type, balance, status, date opened</td>
+<td>Many-to-one customer; one-to-many transactions.</td>
+</tr>
+<tr>
+<td><code>bank_staff</code></td>
+<td><code>staff_id</code></td>
+<td>name, email, position, hire date</td>
+<td>Optional one-to-one login account.</td>
+</tr>
+<tr>
+<td><code>user_accounts</code></td>
+<td><code>user_account_id</code></td>
+<td>customer/staff link, username, password hash, role, status</td>
+<td>Links a login identity to exactly one customer or staff record.</td>
+</tr>
+<tr>
+<td><code>transactions</code></td>
+<td><code>transaction_id</code></td>
+<td>account, related account, type, amount, date, status</td>
+<td>Belongs to an account and optionally references a transfer target account.</td>
+</tr>
+<tr>
+<td><code>notifications</code></td>
+<td><code>notification_id</code></td>
+<td>customer, transaction, message, type, sent date, read flag</td>
+<td>Belongs to a customer and may reference a transaction.</td>
+</tr>
+</tbody></table>
+<h3>Integrity and normalization</h3>
+<p>Every table has a surrogate primary key. Foreign keys preserve relationships, while unique constraints protect customer emails, staff emails, usernames, account numbers, and one-to-one login links. Financial values use <code>DECIMAL(15,2)</code> instead of floating-point storage. Transaction balance changes are executed inside a TypeORM database transaction. The design separates customers, accounts, users, and transactions so that names, credentials, and financial events are not duplicated across rows.</p>
+<p>The complete MySQL DDL is in <code>database/finance_schema.sql</code>. TypeORM entities in <code>src/entities</code> mirror the same columns and relationships.</p>
+<h2>5. REST API Design</h2>
+<h3>Base path and conventions</h3>
+<p>The base path is <code>/api/v1</code>. Collections use plural nouns, identifiers use path parameters, filters use query parameters, and JSON uses camelCase. Protected routes require <code>Authorization: Bearer &lt;accessToken&gt;</code>.</p>
+<h3>Endpoint inventory</h3>
+<table><thead><tr>
+<th>#</th>
+<th>Method</th>
+<th>Endpoint</th>
+<th>Access</th>
+<th>Purpose</th>
+</tr></thead><tbody>
+<tr>
+<td>1</td>
+<td>GET</td>
+<td><code>/health</code></td>
+<td>Public</td>
+<td>Service health check.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>POST</td>
+<td><code>/auth/login</code></td>
+<td>Public</td>
+<td>Verify credentials and issue tokens.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>POST</td>
+<td><code>/auth/refresh</code></td>
+<td>Public with refresh token</td>
+<td>Rotate access/refresh tokens.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>GET</td>
+<td><code>/auth/me</code></td>
+<td>Authenticated</td>
+<td>Return safe current-user data.</td>
+</tr>
+<tr>
+<td>5</td>
+<td>POST</td>
+<td><code>/auth/logout</code></td>
+<td>Authenticated</td>
+<td>End the current client session.</td>
+</tr>
+<tr>
+<td>6</td>
+<td>GET</td>
+<td><code>/customers</code></td>
+<td>Staff/Admin</td>
+<td>Paginated customer list.</td>
+</tr>
+<tr>
+<td>7</td>
+<td>POST</td>
+<td><code>/customers</code></td>
+<td>Public</td>
+<td>Register a customer.</td>
+</tr>
+<tr>
+<td>8</td>
+<td>GET</td>
+<td><code>/customers/{customerId}</code></td>
+<td>Owner/Staff/Admin</td>
+<td>Retrieve a customer.</td>
+</tr>
+<tr>
+<td>9</td>
+<td>PATCH</td>
+<td><code>/customers/{customerId}</code></td>
+<td>Owner/Staff/Admin</td>
+<td>Update customer fields.</td>
+</tr>
+<tr>
+<td>10</td>
+<td>DELETE</td>
+<td><code>/customers/{customerId}</code></td>
+<td>Admin</td>
+<td>Soft-delete a customer.</td>
+</tr>
+<tr>
+<td>11</td>
+<td>GET</td>
+<td><code>/accounts</code></td>
+<td>Customer/Staff/Admin</td>
+<td>List authorized accounts.</td>
+</tr>
+<tr>
+<td>12</td>
+<td>POST</td>
+<td><code>/accounts</code></td>
+<td>Staff/Admin</td>
+<td>Open an account.</td>
+</tr>
+<tr>
+<td>13</td>
+<td>GET</td>
+<td><code>/accounts/{accountId}</code></td>
+<td>Owner/Staff/Admin</td>
+<td>Retrieve an account.</td>
+</tr>
+<tr>
+<td>14</td>
+<td>PATCH</td>
+<td><code>/accounts/{accountId}</code></td>
+<td>Staff/Admin</td>
+<td>Update account type/status.</td>
+</tr>
+<tr>
+<td>15</td>
+<td>DELETE</td>
+<td><code>/accounts/{accountId}</code></td>
+<td>Admin</td>
+<td>Close an account after zero-balance check.</td>
+</tr>
+<tr>
+<td>16</td>
+<td>GET</td>
+<td><code>/transactions</code></td>
+<td>Customer/Staff/Admin</td>
+<td>List authorized transactions.</td>
+</tr>
+<tr>
+<td>17</td>
+<td>POST</td>
+<td><code>/transactions</code></td>
+<td>Customer/Staff/Admin</td>
+<td>Create deposit, withdrawal, or transfer.</td>
+</tr>
+<tr>
+<td>18</td>
+<td>GET</td>
+<td><code>/transactions/{transactionId}</code></td>
+<td>Owner/Staff/Admin</td>
+<td>Retrieve one transaction.</td>
+</tr>
+<tr>
+<td>19</td>
+<td>DELETE</td>
+<td><code>/transactions/{transactionId}</code></td>
+<td>Admin</td>
+<td>Remove a prototype transaction record.</td>
+</tr>
+<tr>
+<td>20</td>
+<td>GET</td>
+<td><code>/notifications</code></td>
+<td>Customer/Admin</td>
+<td>List notifications.</td>
+</tr>
+<tr>
+<td>21</td>
+<td>PATCH</td>
+<td><code>/notifications/{notificationId}/read</code></td>
+<td>Owner/Admin</td>
+<td>Change read status.</td>
+</tr>
+<tr>
+<td>22</td>
+<td>GET</td>
+<td><code>/staff</code></td>
+<td>Admin</td>
+<td>List staff.</td>
+</tr>
+<tr>
+<td>23</td>
+<td>POST</td>
+<td><code>/staff</code></td>
+<td>Admin</td>
+<td>Create staff record.</td>
+</tr>
+<tr>
+<td>24</td>
+<td>GET</td>
+<td><code>/staff/{staffId}</code></td>
+<td>Admin</td>
+<td>Retrieve staff.</td>
+</tr>
+<tr>
+<td>25</td>
+<td>PATCH</td>
+<td><code>/staff/{staffId}</code></td>
+<td>Admin</td>
+<td>Update staff.</td>
+</tr>
+<tr>
+<td>26</td>
+<td>DELETE</td>
+<td><code>/staff/{staffId}</code></td>
+<td>Admin</td>
+<td>Soft-delete staff.</td>
+</tr>
+</tbody></table>
+<p>The project exceeds the required twenty endpoints and includes <code>GET</code>, <code>POST</code>, <code>PATCH</code>, and <code>DELETE</code> methods.</p>
+<h3>Example requests and responses</h3>
+<p>#### Login</p>
+<pre><code>POST /api/v1/auth/login
+Content-Type: application/json
+
+{
+  &quot;username&quot;: &quot;demo.customer&quot;,
+  &quot;password&quot;: &quot;local-development-password&quot;
+}
+</code></pre>
+<pre><code>{
+  &quot;tokenType&quot;: &quot;Bearer&quot;,
+  &quot;accessToken&quot;: &quot;&lt;signed-jwt&gt;&quot;,
+  &quot;refreshToken&quot;: &quot;&lt;signed-refresh-jwt&gt;&quot;,
+  &quot;expiresIn&quot;: &quot;15m&quot;,
+  &quot;user&quot;: {
+    &quot;userAccountId&quot;: 1,
+    &quot;customerId&quot;: 1,
+    &quot;staffId&quot;: null,
+    &quot;username&quot;: &quot;demo.customer&quot;,
+    &quot;role&quot;: &quot;Customer&quot;
+  }
+}
+</code></pre>
+<p>#### Create transaction</p>
+<pre><code>POST /api/v1/transactions
+Authorization: Bearer &lt;accessToken&gt;
+Content-Type: application/json
+
+{
+  &quot;accountId&quot;: 1,
+  &quot;transactionType&quot;: &quot;Deposit&quot;,
+  &quot;amount&quot;: 500.00,
+  &quot;description&quot;: &quot;Initial deposit&quot;
+}
+</code></pre>
+<p>The server generates <code>transactionId</code>, <code>transactionDate</code>, and <code>transactionStatus</code>, updates the account balance, and returns <code>201 Created</code>.</p>
+<h3>Status codes</h3>
+<ul>
+<li><code>200 OK</code> — successful read or update.</li>
+<li><code>201 Created</code> — successful customer, account, staff, or transaction creation.</li>
+<li><code>204 No Content</code> — successful logout or delete operation.</li>
+<li><code>400 Bad Request</code> — invalid body, type, range, or format.</li>
+<li><code>401 Unauthorized</code> — missing, invalid, or expired identity.</li>
+<li><code>403 Forbidden</code> — authenticated user lacks role or ownership permission.</li>
+<li><code>404 Not Found</code> — requested record does not exist.</li>
+<li><code>409 Conflict</code> — duplicate email/account number, insufficient balance, or business-rule conflict.</li>
+</ul>
+<h2>6. Authentication and Security</h2>
+<h3>Login flow</h3>
+<ol><li>The user sends a username and password over HTTPS.</li>
+<li>The API finds the <code>UserAccount</code> by username.</li>
+<li>bcryptjs compares the submitted password with the stored <code>passwordHash</code>.</li>
+<li>The API checks <code>accountStatus</code>.</li>
+<li>A signed access JWT and refresh JWT are returned.</li>
+<li>The client sends the access JWT in the bearer header for protected requests.</li>
+<li><code>JwtAuthGuard</code> verifies signature and expiration; <code>RolesGuard</code> checks role metadata.</li>
+<li>Services perform ownership and business checks before database access.</li>
+</ol>
+<h3>JWT claims</h3>
+<p>The access token contains <code>sub</code>, <code>username</code>, <code>role</code>, <code>customerId</code>, <code>staffId</code>, issue time, and expiration time. It does not contain passwords, password hashes, account balances, or other unnecessary sensitive data.</p>
+<h3>Security controls</h3>
+<ul>
+<li>Passwords are never stored in plain text; the seed script hashes the local seed password with bcryptjs.</li>
+<li>DTO validation uses <code>class-validator</code>, with whitelist and forbidden-property rejection enabled globally.</li>
+<li>JWT guards protect authenticated routes.</li>
+<li>Role-based access control restricts Staff and Admin operations.</li>
+<li>Customer ownership checks prevent insecure direct object reference attacks.</li>
+<li>Account balances are changed within a database transaction.</li>
+<li>Database credentials and JWT secrets are loaded from <code>.env</code>, which is excluded by <code>.gitignore</code>.</li>
+<li>Swagger and Postman examples do not contain real credentials.</li>
+<li>Sensitive fields such as <code>passwordHash</code> are excluded from normal entity selection and responses.</li>
+</ul>
+<h2>7. Backend Implementation</h2>
+<h3>Project structure</h3>
+<pre><code>finance-backend/
+├── database/finance_schema.sql
+├── postman/finance-backend.postman_collection.json
+├── src/
+│   ├── auth/                 # login, JWT strategy, refresh
+│   ├── accounts/             # bank account CRUD
+│   ├── customers/            # customer CRUD
+│   ├── database/             # entity list and seed script
+│   ├── entities/             # six TypeORM entities
+│   ├── notifications/        # notification read status
+│   ├── staff/                # admin staff CRUD
+│   ├── transactions/         # financial transaction processing
+│   ├── app.module.ts
+│   └── main.ts
+├── .env.example
+├── .gitignore
+├── nest-cli.json
+├── package.json
+└── README.md
+</code></pre>
+<h3>Controller-service-repository pattern</h3>
+<p>Controllers define routes and HTTP-level concerns. DTOs validate request data. Guards run before protected controller methods. Services contain authorization and business rules. TypeORM repositories map services to MySQL tables. This keeps HTTP details separate from balance calculations and persistence.</p>
+<h3>Transaction processing</h3>
+<p>For a deposit, the service locks the logical operation inside a TypeORM transaction, loads the source account, verifies that it is active, adds the amount, saves the updated account, and saves the completed transaction. Withdrawals subtract only when sufficient balance exists. Transfers validate a different active related account, subtract from the source, add to the target, and save the transaction as one operation.</p>
+<h3>Running the backend</h3>
+<pre><code>cd finance-backend
+Copy-Item .env.example .env
+# Edit .env with local MySQL values
+npm install
+mysql -u root -p &lt; database/finance_schema.sql
+$env:SEED_PASSWORD = &#39;choose-a-local-password&#39;
+npm run seed
+npm run start:dev
+</code></pre>
+<p>Then open <code>http://localhost:3000/api/docs</code> or import the Postman collection.</p>
+<h2>8. API Testing and Validation</h2>
+<h3>Included testing assets</h3>
+<ul>
+<li><code>postman/finance-backend.postman_collection.json</code> contains health, authentication, customer, account, transaction, notification, and staff requests.</li>
+<li><code>database/finance_schema.sql</code> creates the database and tables used by the entities.</li>
+<li>Swagger UI documents the running routes at <code>/api/docs</code>.</li>
+</ul>
+<h3>Demonstration sequence</h3>
+<ol><li>Start the backend with <code>npm run start:dev</code> and show a clean startup.</li>
+<li>Run <code>POST /auth/login</code> and save the returned <code>accessToken</code>.</li>
+<li>Run the customer CRUD sequence: <code>POST /customers</code>, <code>GET /customers/{id}</code>, <code>PATCH /customers/{id}</code>, then <code>DELETE /customers/{id}</code> using an Admin token for the final step.</li>
+<li>Run <code>POST /transactions</code> and show the balance change through <code>GET /accounts/{accountId}</code>.</li>
+<li>Remove the bearer token and repeat a protected request; confirm <code>401 Unauthorized</code>.</li>
+<li>Show the matching records in MySQL/phpMyAdmin.</li>
+<li>Explain the controller → service → repository → database flow using the actual project files.</li>
+</ol>
+<h3>Validation performed in this workspace</h3>
+<ul>
+<li><code>npm run build</code> completed successfully after the source was created.</li>
+<li>The project contains 26 documented routes, exceeding the 20-endpoint requirement.</li>
+<li>The Postman collection is stored as JSON and uses environment/collection variables instead of credentials.</li>
+<li>Live MySQL integration requires a local MySQL service and the student’s own <code>.env</code> values; no real database password was added to the project.</li>
+</ul>
+<h2>9. Conclusion</h2>
+<p>The Finance backend converts the earlier system analysis, database design, REST API design, and security design into a working NestJS project structure. It uses TypeORM entities that match the normalized MySQL schema, JWT authentication, password hashing, input validation, role checks, ownership checks, and transactional balance updates. The application exposes more than twenty REST endpoints across authentication, customers, accounts, transactions, notifications, and staff administration. Swagger and Postman provide practical ways to inspect and test the API. The remaining submission-specific steps are to configure a local MySQL instance, create the student’s GitHub repository, record the narrated demonstration, and replace the documentation placeholders with the student’s actual links.</p>
+<h2>10. References</h2>
+<ol><li><code>09_Final_Project_Student_Copy.pdf</code> — ITEC 116 final project instructions.</li>
+<li><code>Penasbo_Activity3.pdf</code> — Banking and Finance system architecture reference.</li>
+<li><code>PenasboActivity4.pdf</code> — Banking and Finance database design and data dictionary reference.</li>
+<li><code>Laboratory_05_Completed.pdf</code> — REST API design reference for the Finance system.</li>
+<li><code>Laboratory_06_Completed.pdf</code> — Authentication and security design reference for the Finance system.</li>
+<li>NestJS documentation: https://docs.nestjs.com/</li>
+<li>TypeORM documentation: https://typeorm.io/</li>
+<li>MySQL documentation: https://dev.mysql.com/doc/</li>
+<li>JSON Web Token introduction: https://jwt.io/introduction/</li>
+</ol>
+<h2>11. Appendix</h2>
+<h3>A. Environment variables</h3>
+<p>See <code>.env.example</code> for the database, port, JWT secret, and token lifetime configuration. Replace every placeholder before running locally.</p>
+<h3>B. Seed users</h3>
+<p><code>npm run seed</code> creates <code>demo.customer</code>, <code>demo.staff</code>, and <code>demo.admin</code> using the password supplied through <code>SEED_PASSWORD</code>. The script hashes that password at runtime; it does not contain a hard-coded password.</p>
+<h3>C. Submission checklist</h3>
+<ul>
+<li>[x] NestJS source code and build configuration.</li>
+<li>[x] JWT login and protected routes.</li>
+<li>[x] Password hashing and input validation.</li>
+<li>[x] More than two functional CRUD modules.</li>
+<li>[x] More than twenty REST endpoints.</li>
+<li>[x] TypeORM entities for all Finance tables.</li>
+<li>[x] MySQL schema export.</li>
+<li>[x] Postman collection.</li>
+<li>[x] README with local setup instructions.</li>
+<li>[ ] Student’s GitHub repository URL.</li>
+<li>[ ] Student’s 5–10 minute narrated video URL.</li>
+<li>[ ] At least five meaningful Git commits in the student’s GitHub repository.</li>
+</ul>
+</body></html>
